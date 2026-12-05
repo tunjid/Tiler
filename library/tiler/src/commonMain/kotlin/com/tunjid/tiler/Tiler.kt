@@ -197,9 +197,12 @@ internal class Tiler<Query, Item> private constructor(
                 else -> !(lastTiledItems.isEmpty() && existingOrder.query != output.query)
             }
         }
-        // Emit only if there's something to evict
-        is Tile.Request.Evict -> {
-            isInVisibleRange(output.query) && last.isInVisibleRange(output.query)
+        is Tile.Request.Evict -> when {
+            // The evicted query was visible, and the output still has items around it
+            isInVisibleRange(output.query) && last.isInVisibleRange(output.query) -> true
+            // The eviction emptied the output, which would otherwise never be emitted
+            lastTiledItems.isNotEmpty() && outputIndices.isEmpty() -> true
+            else -> false
         }
         // Emit only if there are items to sort, and the order has meaningfully changed
         is Tile.Order -> {
