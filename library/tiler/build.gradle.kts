@@ -30,7 +30,6 @@ kotlin {
         browser()
     }
     linuxX64()
-    macosX64()
     macosArm64()
     mingwX64()
     tvosSimulatorArm64()
