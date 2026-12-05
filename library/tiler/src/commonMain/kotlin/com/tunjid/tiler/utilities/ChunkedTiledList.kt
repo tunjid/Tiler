@@ -84,9 +84,6 @@ internal class ChunkedTiledList<Query, Item>(
         index,
     ) { chunkIndex, indexInChunk -> chunkedItems[chunkIndex]?.get(indexInChunk) as Item }
 
-    override fun hashCode(): Int =
-        (31 * "ChunkedTiledList".hashCode()) + super.hashCode()
-
     override fun equals(other: Any?): Boolean =
         if (other is TiledList<*, *>) strictEquals(other)
         else super.equals(other)
