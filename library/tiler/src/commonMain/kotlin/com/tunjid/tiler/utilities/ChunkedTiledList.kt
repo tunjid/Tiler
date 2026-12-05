@@ -92,8 +92,8 @@ internal class ChunkedTiledList<Query, Item>(
         index: Int,
         crossinline retriever: (chunkIndex: Int, indexInChunk: Int) -> T,
     ): T {
-        if (isEmpty()) throw IndexOutOfBoundsException(
-            "Trying to read $index in empty TiledList",
+        if (index < 0 || index >= size) throw IndexOutOfBoundsException(
+            "Index $index is out of bounds for TiledList of size $size",
         )
         // Get item in constant time
         if (chunkSizeHint != null) return retriever(

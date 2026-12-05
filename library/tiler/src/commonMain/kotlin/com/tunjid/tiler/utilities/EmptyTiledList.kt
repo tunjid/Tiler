@@ -32,7 +32,7 @@ internal object EmptyTiledList : TiledList<Nothing, Nothing>, List<Nothing> by e
     override fun queryAt(index: Int): Nothing =
         throw IndexOutOfBoundsException("Empty tiled list doesn't contain element at index $index.")
 
-    override fun equals(other: Any?): Boolean = other is TiledList<*, *> && other.isEmpty()
+    override fun equals(other: Any?): Boolean = other is List<*> && other.isEmpty()
     override fun hashCode(): Int = 1
     override fun toString(): String = "[]"
 }

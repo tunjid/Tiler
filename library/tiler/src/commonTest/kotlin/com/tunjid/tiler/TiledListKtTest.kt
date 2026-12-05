@@ -71,6 +71,25 @@ class TiledListKtTest {
     }
 
     @Test
+    fun empty_tiled_list_equals_empty_list() {
+        val emptyTiledList = emptyTiledList<Int, Int>()
+        val emptyList = emptyList<Int>()
+
+        assertEquals<List<Int>>(
+            expected = emptyList,
+            actual = emptyTiledList,
+        )
+        assertEquals<List<Int>>(
+            expected = emptyTiledList,
+            actual = emptyList,
+        )
+        assertEquals(
+            expected = emptyList.hashCode(),
+            actual = emptyTiledList.hashCode(),
+        )
+    }
+
+    @Test
     fun equals_fails_with_different_items() {
         assertNotEquals(
             illegal = tiledListOf(
