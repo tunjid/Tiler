@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.transformWhile
 
 /**
  * Processes [Tile.Input] requests concurrently to produce [TiledList] instances.
@@ -181,7 +181,10 @@ private class QueryFlowValve<Query, Item>(
     val outputFlow: Flow<Tile.Output<Query, Item>> = channel
         .consumeAsFlow()
         .distinctUntilChanged()
-        .takeWhile { it != null }
+        .transformWhile { flow ->
+            emit(flow)
+            flow != null
+        }
         .flatMapLatest { it ?: emptyFlow() }
 
     override suspend fun invoke(flow: Flow<Tile.Data<Query, Item>>?) {
