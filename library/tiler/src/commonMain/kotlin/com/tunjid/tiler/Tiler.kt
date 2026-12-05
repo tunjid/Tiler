@@ -46,8 +46,11 @@ internal class Tiler<Query, Item> private constructor(
     )
 
     private val orderedQueries: MutableList<Query> = mutableListOf()
+
+    // The limiter can change, so it is only a capacity hint. Cap it so limits like
+    // Int.MAX_VALUE are not allocated up front, the list grows as needed.
     private val outputIndices: IntArrayList = IntArrayList(
-        if (limiter.maxQueries >= 0) limiter.maxQueries
+        if (limiter.maxQueries >= 0) minOf(limiter.maxQueries, 10)
         else 10,
     )
     private var lastTiledItems: TiledList<Query, Item> = emptyTiledList()

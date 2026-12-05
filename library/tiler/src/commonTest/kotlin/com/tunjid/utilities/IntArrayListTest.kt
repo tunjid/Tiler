@@ -25,6 +25,25 @@ import kotlin.test.assertFailsWith
 class IntArrayListTest {
 
     @Test
+    fun can_add_with_zero_initial_capacity() {
+        val appended = IntArrayList(0)
+        appended.add(1)
+        appended.add(2)
+        assertEquals(
+            expected = listOf(1, 2),
+            actual = appended.toList(),
+        )
+
+        val inserted = IntArrayList(0)
+        inserted.add(index = 0, element = 2)
+        inserted.add(index = 0, element = 1)
+        assertEquals(
+            expected = listOf(1, 2),
+            actual = inserted.toList(),
+        )
+    }
+
+    @Test
     fun can_add() {
         val intList = IntArrayList()
         intList.add(1)

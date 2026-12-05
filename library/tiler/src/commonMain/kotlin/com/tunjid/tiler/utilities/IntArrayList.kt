@@ -28,7 +28,7 @@ internal class IntArrayList(
 
     fun add(element: Int) {
         if (size == data.size) {
-            val newData = IntArray(data.size * 2)
+            val newData = IntArray(grownSize())
             data.copyInto(destination = newData)
             data = newData
         }
@@ -39,7 +39,7 @@ internal class IntArrayList(
         when (size) {
             // Grow the backing array
             data.size -> {
-                val newData = IntArray(data.size * 2)
+                val newData = IntArray(grownSize())
                 data.copyInto(
                     destination = newData,
                     startIndex = 0,
@@ -66,6 +66,9 @@ internal class IntArrayList(
         }
         ++size
     }
+
+    // Doubling an empty array leaves it empty
+    private fun grownSize() = maxOf(1, data.size * 2)
 
     fun removeAt(index: Int) {
         if (index < 0 || index > lastIndex) throw IndexOutOfBoundsException(
