@@ -51,8 +51,8 @@ internal class Pivot<Query, Item> internal constructor(
     val query: Query,
     /** The [Comparator] used for sorting queries while pivoting. */
     private val pivotRequest: PivotRequest<Query, Item>,
-    /** Pages actively being collected and loaded from. */
-    private val previousResult: Pivot<Query, Item>?,
+    /** The previous pivot seeding this one to derive evictions **/
+    previousResult: Pivot<Query, Item>?,
 ) : Tile.Batch<Query, Item> {
 
     internal var left: Query? = query
@@ -104,9 +104,11 @@ internal class Pivot<Query, Item> internal constructor(
 
         other as Pivot<*, *>
 
+        // Equality depends on the args intrinsically describing this pivot,
+        // derived args are dropped
         if (query != other.query) return false
         if (pivotRequest != other.pivotRequest) return false
-        if (previousResult != other.previousResult) return false
+        if (evict != other.evict) return false
 
         return true
     }
@@ -114,7 +116,7 @@ internal class Pivot<Query, Item> internal constructor(
     override fun hashCode(): Int {
         var result = query?.hashCode() ?: 0
         result = 31 * result + pivotRequest.hashCode()
-        result = 31 * result + (previousResult?.hashCode() ?: 0)
+        result = 31 * result + evict.hashCode()
         return result
     }
 }
