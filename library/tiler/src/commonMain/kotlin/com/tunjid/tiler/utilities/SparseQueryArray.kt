@@ -111,19 +111,47 @@ internal class SparseQueryArray<Query> @JvmOverloads constructor(
             "Index $index is not present in SparseQueryArray of size $size and contents $this",
         )
 
+        val existingRange = Tile(keys[i])
         val newRange = Tile(
             start = index,
             end = index + count,
         )
-        // Shift items to accommodate new entry
-        shiftRangesBy(
-            startIndex = i,
-            gap = newRange.end - newRange.start,
-        )
-        set(
-            range = newRange,
-            value = query,
-        )
+        if (index == existingRange.start) {
+            // Shift items to accommodate new entry
+            shiftRangesBy(
+                startIndex = i,
+                gap = newRange.end - newRange.start,
+            )
+            set(
+                range = newRange,
+                value = query,
+            )
+        } else {
+            // The index is inside the existing tile, split it around the new one
+            @Suppress("UNCHECKED_CAST")
+            val existingQuery = values[i] as Query
+            keys[i] = Tile(
+                start = existingRange.start,
+                end = index,
+            ).packedValue
+            shiftRangesBy(
+                startIndex = i + 1,
+                gap = count,
+            )
+            insertAt(
+                position = i + 1,
+                tile = Tile(
+                    start = newRange.end,
+                    end = existingRange.end + count,
+                ),
+                value = existingQuery,
+            )
+            insertAt(
+                position = i + 1,
+                tile = newRange,
+                value = query,
+            )
+        }
     }
 
     fun deleteAt(
@@ -137,18 +165,25 @@ internal class SparseQueryArray<Query> @JvmOverloads constructor(
             "Index $index is not present in SparseQueryArray of size $size and contents $this",
         )
         val existingRange = Tile(keys[i])
-        val start = existingRange.start
-        val end = existingRange.end - 1
-
-        // This range is now invalid, remove it.
-        if (start >= end) {
+        if (existingRange.end - existingRange.start <= 1) {
+            // The tile only had this item, remove it.
             values[i] = DELETED
             gc()
+            shiftRangesBy(
+                startIndex = i,
+                gap = -1,
+            )
+        } else {
+            // The tile keeps its start and loses one item. Only the tiles after it shift.
+            keys[i] = Tile(
+                start = existingRange.start,
+                end = existingRange.end - 1,
+            ).packedValue
+            shiftRangesBy(
+                startIndex = i + 1,
+                gap = -1,
+            )
         }
-        shiftRangesBy(
-            startIndex = i,
-            gap = -1,
-        )
     }
 
     private inline fun updateExistingQueryOr(
@@ -235,6 +270,20 @@ internal class SparseQueryArray<Query> @JvmOverloads constructor(
         values = values.insert(
             currentSize = size,
             index = i,
+            element = value,
+        )
+        size++
+    }
+
+    private fun insertAt(position: Int, tile: Tile, value: Query) {
+        keys = keys.insert(
+            currentSize = size,
+            index = position,
+            element = tile.packedValue,
+        )
+        values = values.insert(
+            currentSize = size,
+            index = position,
             element = value,
         )
         size++
@@ -436,6 +485,8 @@ private inline fun <Container, Element> Container.insert(
 
     val newContainer = containerFactory(growSize(currentSize))
     containerCopy(container, newContainer)
+    // Make room at index, the copy above keeps every element at its old position
+    containerShift(newContainer, index + 1, index, currentSize)
     newContainer.containerSet(index, element)
 
     return newContainer
