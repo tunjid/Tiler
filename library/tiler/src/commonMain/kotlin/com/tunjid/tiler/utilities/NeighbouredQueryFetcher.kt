@@ -49,7 +49,7 @@ data class NeighboredFetchResult<Query : Any, Item, Token : Any>(
  * proximity to a certain query.
  *
  *
- * @param maxTokens the maximum number of tokens to keep in memory. They are evicted on a LIFO basis.
+ * @param maxTokens the maximum number of tokens to keep in memory. They are evicted on a FIFO basis.
  * @param seedQueryTokenMap the initial tokens present. The first [Query] should be contained in
  * this at a minimum.
  * @param fetcher fetches a [NeighboredFetchResult] for a given [Query] and [Token]
@@ -70,7 +70,12 @@ internal class NeighbouredQueryFetcher<Query : Any, Item, Token : Any>(
     val fetcher: suspend (Query, Token) -> Flow<NeighboredFetchResult<Query, Item, Token>>,
 ) : QueryFetcher<Query, Item> {
 
-    internal val queriesToTokens = MutableStateFlow(LinkedHashMap(seedQueryTokenMap))
+    internal val queriesToTokens: Map<Query, Token>
+        get() = queryTokens.value.queriesToTokens
+
+    private val queryTokens = MutableStateFlow(
+        QueryTokens(LinkedHashMap(seedQueryTokenMap)),
+    )
 
     init {
         if (seedQueryTokenMap.isEmpty()) throw IllegalArgumentException(
@@ -78,24 +83,39 @@ internal class NeighbouredQueryFetcher<Query : Any, Item, Token : Any>(
         )
     }
 
-    override suspend fun fetch(query: Query): Flow<List<Item>> =
-        queriesToTokens.mapNotNull { it[query] }
+    override suspend fun fetch(query: Query): Flow<List<Item>> {
+        // Move the query to the back of the queue as it was just requested
+        queryTokens.update { queue ->
+            val token = queue.queriesToTokens[query] ?: return@update queue
+            val updatedLinkedMap = LinkedHashMap(queue.queriesToTokens)
+            updatedLinkedMap.remove(query)
+            updatedLinkedMap[query] = token
+            QueryTokens(updatedLinkedMap)
+        }
+        return queryTokens.mapNotNull { it.queriesToTokens[query] }
             .distinctUntilChanged()
             .flatMapLatest { token ->
                 fetcher(query, token).map { result ->
                     result.items.also {
                         if (result.neighborQueriesToTokens.isEmpty()) return@also
-                        queriesToTokens.update { queue ->
-                            val updatedLinkedMap = LinkedHashMap(queue)
+                        queryTokens.update { queue ->
+                            val updatedLinkedMap = LinkedHashMap(queue.queriesToTokens)
                             updatedLinkedMap.putAll(result.neighborQueriesToTokens)
                             val diff = max(a = 0, b = updatedLinkedMap.size - maxTokens)
                             // Get the oldest items
                             val toEvict = updatedLinkedMap.keys.take(diff)
                             // Remove the oldest items
                             toEvict.forEach(updatedLinkedMap::remove)
-                            updatedLinkedMap
+                            QueryTokens(updatedLinkedMap)
                         }
                     }
                 }
             }
+    }
 }
+
+// Wrapper class so that identity equality doesn't impede updating
+// in NeighbouredQueryFetcher
+private class QueryTokens<Query, Token>(
+    val queriesToTokens: LinkedHashMap<Query, Token>,
+)

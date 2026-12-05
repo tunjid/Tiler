@@ -65,7 +65,7 @@ class NeighboredQueryFetcherTest {
     }
 
     @Test
-    fun tokens_are_evicted_LIFO() = runTest {
+    fun tokens_are_evicted_FIFO() = runTest {
         val fetcher = testTokenizedQueryFetcher(maxTokens = 5)
         (0..6).forEach { page ->
             assertEquals(
@@ -77,11 +77,11 @@ class NeighboredQueryFetcherTest {
 
         assertEquals(
             expected = 5,
-            actual = tokenizedQueryFetcher.queriesToTokens.value.keys.size,
+            actual = tokenizedQueryFetcher.queriesToTokens.keys.size,
         )
         assertEquals(
             expected = (3..7).toList(),
-            actual = tokenizedQueryFetcher.queriesToTokens.value.keys.toList(),
+            actual = tokenizedQueryFetcher.queriesToTokens.keys.toList(),
         )
     }
 
@@ -98,11 +98,72 @@ class NeighboredQueryFetcherTest {
 
         assertEquals(
             expected = 5,
-            actual = tokenizedQueryFetcher.queriesToTokens.value.keys.size,
+            actual = tokenizedQueryFetcher.queriesToTokens.keys.size,
         )
         assertEquals(
             expected = (3..7).toList(),
-            actual = tokenizedQueryFetcher.queriesToTokens.value.keys.toList(),
+            actual = tokenizedQueryFetcher.queriesToTokens.keys.toList(),
+        )
+    }
+
+    @Test
+    fun fetched_tokens_are_refreshed() = runTest {
+        val fetcher = testTokenizedQueryFetcher(maxTokens = 5)
+        // Scroll forward
+        (0..6).forEach { page ->
+            assertEquals(
+                expected = page.tiledTestRange(),
+                actual = fetcher.invoke(query = page).first(),
+            )
+        }
+        // Scroll back to a page seen earlier
+        (5 downTo 3).forEach { page ->
+            assertEquals(
+                expected = page.tiledTestRange(),
+                actual = fetcher.invoke(query = page).first(),
+            )
+        }
+        val tokenizedQueryFetcher = fetcher as NeighbouredQueryFetcher<*, *, *>
+
+        // 5, 4 and 3 were fetched most recently. 6 was fetched before 7 was first reported,
+        // so 6 is evicted first
+        assertEquals(
+            expected = listOf(7, 5, 4, 3, 2),
+            actual = tokenizedQueryFetcher.queriesToTokens.keys.toList(),
+        )
+        // The page scrolled back to can still be fetched
+        assertEquals(
+            expected = 3.tiledTestRange(),
+            actual = fetcher.invoke(query = 3)
+                .toListWithTimeout(10)
+                .firstOrNull(),
+        )
+    }
+
+    @Test
+    fun fetching_refreshes_a_token_even_when_nothing_is_reported() = runTest {
+        val fetcher = neighboredQueryFetcher<Int, Int, String>(
+            maxTokens = 3,
+            seedQueryTokenMap = linkedMapOf(
+                0 to "token",
+                1 to "token",
+                2 to "token",
+            ),
+            fetcher = { page, _ ->
+                flowOf(
+                    NeighboredFetchResult(
+                        neighborQueriesToTokens = emptyMap(),
+                        items = listOf(page),
+                    ),
+                )
+            },
+        )
+        fetcher.invoke(query = 0).first()
+
+        // The tokens are unchanged, only their order is
+        assertEquals(
+            expected = listOf(1, 2, 0),
+            actual = (fetcher as NeighbouredQueryFetcher<*, *, *>).queriesToTokens.keys.toList(),
         )
     }
 }
