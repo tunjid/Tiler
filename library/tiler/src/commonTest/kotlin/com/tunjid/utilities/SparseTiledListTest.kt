@@ -24,6 +24,55 @@ import kotlin.test.assertEquals
 class SparseTiledListTest {
 
     @Test
+    fun can_insert_at_end_index() {
+        val sparseTiledList = SparseTiledList<Int, String>()
+        sparseTiledList.add(query = 1, item = "a")
+        // A different query starts a new tile
+        sparseTiledList.add(index = 1, query = 2, item = "b")
+        // The same query as the last tile extends it
+        sparseTiledList.addAll(index = 2, query = 2, items = listOf("c", "d"))
+        sparseTiledList.addAll(index = 4, query = 3, items = listOf("e"))
+
+        assertEquals(
+            expected = listOf(1 to "a", 2 to "b", 2 to "c", 2 to "d", 3 to "e"),
+            actual = sparseTiledList.toPairedList(),
+        )
+        assertEquals(
+            expected = listOf(1, 3, 1),
+            actual = sparseTiledList.sizes(),
+        )
+        assertEquals(
+            expected = listOf(1, 2, 3),
+            actual = sparseTiledList.queries(),
+        )
+    }
+
+    @Test
+    fun can_insert_at_index_zero_when_empty() {
+        val added = SparseTiledList<Int, String>()
+        added.add(index = 0, query = 1, item = "a")
+        assertEquals(
+            expected = listOf(1 to "a"),
+            actual = added.toPairedList(),
+        )
+        assertEquals(
+            expected = listOf(1),
+            actual = added.sizes(),
+        )
+
+        val addedAll = SparseTiledList<Int, String>()
+        addedAll.addAll(index = 0, query = 1, items = listOf("a", "b"))
+        assertEquals(
+            expected = listOf(1 to "a", 1 to "b"),
+            actual = addedAll.toPairedList(),
+        )
+        assertEquals(
+            expected = listOf(2),
+            actual = addedAll.sizes(),
+        )
+    }
+
+    @Test
     fun can_delete_from_multi_item_tile_preceded_by_another_tile() {
         val sparseTiledList = SparseTiledList<Int, String>()
         sparseTiledList.addAll(query = 1, items = listOf("a"))
