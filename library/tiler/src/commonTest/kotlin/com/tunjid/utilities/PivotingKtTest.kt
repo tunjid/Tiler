@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
@@ -35,6 +36,27 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 
 class PivotingKtTest {
+
+    @Test
+    fun pivots_do_not_retain_their_history() = runTest {
+        val pivotRequest = PivotRequest<Int, Int>(
+            onCount = 3,
+            offCount = 2,
+            comparator = Int::compareTo,
+            nextQuery = { this + 1 },
+            previousQuery = { this - 1 },
+        )
+        val longSession = (0 until 1_000).asFlow()
+            .pivotWith(pivotRequest)
+            .last()
+        val shortSession = listOf(998, 999).asFlow()
+            .pivotWith(pivotRequest)
+            .last()
+
+        // A pivot depends only on itself and the pivot before it, not on every earlier pivot
+        assertEquals(expected = shortSession, actual = longSession)
+        assertEquals(expected = shortSession.hashCode(), actual = longSession.hashCode())
+    }
 
     private val comparator: Comparator<Int> = Comparator<Int>(Int::compareTo)
 
