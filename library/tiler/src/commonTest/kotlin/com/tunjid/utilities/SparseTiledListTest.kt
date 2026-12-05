@@ -24,6 +24,71 @@ import kotlin.test.assertEquals
 class SparseTiledListTest {
 
     @Test
+    fun can_delete_from_multi_item_tile_preceded_by_another_tile() {
+        val sparseTiledList = SparseTiledList<Int, String>()
+        sparseTiledList.addAll(query = 1, items = listOf("a"))
+        sparseTiledList.addAll(query = 2, items = listOf("b", "c"))
+        sparseTiledList.addAll(query = 3, items = listOf("d"))
+
+        sparseTiledList.remove(1)
+
+        assertEquals(
+            expected = listOf(1 to "a", 2 to "c", 3 to "d"),
+            actual = sparseTiledList.toPairedList(),
+        )
+        assertEquals(
+            expected = listOf(1, 1, 1),
+            actual = sparseTiledList.sizes(),
+        )
+        assertEquals(
+            expected = listOf(1, 2, 3),
+            actual = sparseTiledList.queries(),
+        )
+    }
+
+    @Test
+    fun inserting_a_different_query_inside_a_tile_splits_the_tile() {
+        val sparseTiledList = SparseTiledList<Int, String>()
+        sparseTiledList.addAll(query = 1, items = listOf("a", "b", "c"))
+        sparseTiledList.addAll(index = 1, query = 2, items = listOf("x", "y"))
+
+        assertEquals(
+            expected = listOf(1 to "a", 2 to "x", 2 to "y", 1 to "b", 1 to "c"),
+            actual = sparseTiledList.toPairedList(),
+        )
+        assertEquals(
+            expected = listOf(1, 2, 2),
+            actual = sparseTiledList.sizes(),
+        )
+        assertEquals(
+            expected = listOf(1, 2, 1),
+            actual = sparseTiledList.queries(),
+        )
+    }
+
+    @Test
+    fun inserting_when_backing_arrays_are_full_keeps_all_tiles() {
+        // The backing arrays start at a capacity of 8 tiles. Fill them exactly.
+        val sparseTiledList = SparseTiledList<Int, Int>()
+        (1..8).forEach { sparseTiledList.add(query = it, item = it) }
+
+        sparseTiledList.add(index = 0, query = 100, item = 100)
+
+        assertEquals(
+            expected = listOf(100) + (1..8),
+            actual = sparseTiledList.queries(),
+        )
+        assertEquals(
+            expected = List(9) { 1 },
+            actual = sparseTiledList.sizes(),
+        )
+        assertEquals(
+            expected = listOf(100 to 100) + (1..8).map { it to it },
+            actual = sparseTiledList.toPairedList(),
+        )
+    }
+
+    @Test
     fun can_append_for_same_query() {
         val sparseTiledList = SparseTiledList<Int, Int>()
         sparseTiledList.add(
