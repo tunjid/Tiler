@@ -79,7 +79,7 @@ fun <Query> PagerState.PivotedTilingEffect(
     onQueryChanged: (Query?) -> Unit,
 ) {
     val updatedItems by rememberUpdatedState(items)
-    LaunchedEffect(this) {
+    LaunchedEffect(this, onQueryChanged) {
         snapshotFlow {
             updatedItems.queryAtOrNull(currentPage)
         }
@@ -92,12 +92,16 @@ fun <Query> PagerState.PivotedTilingEffect(
 private inline fun <Query, LazyState : Any, LazyStateItem> LazyState.PivotedTilingEffect(
     items: TiledList<Query, *>,
     noinline onQueryChanged: (Query?) -> Unit,
-    crossinline indexSelector: IntRange.() -> Int = kotlin.ranges.IntRange::first,
+    noinline indexSelector: IntRange.() -> Int = kotlin.ranges.IntRange::first,
     crossinline itemsList: LazyState.() -> List<LazyStateItem>,
     crossinline indexForItem: (LazyStateItem) -> Int?,
 ) {
     val updatedItems by rememberUpdatedState(items)
-    LaunchedEffect(this) {
+    LaunchedEffect(
+        this,
+        onQueryChanged,
+        indexSelector,
+    ) {
         snapshotFlow {
             val visibleItemsInfo = itemsList(this@PivotedTilingEffect)
             val index = indexSelector(visibleItemsInfo.indices)
