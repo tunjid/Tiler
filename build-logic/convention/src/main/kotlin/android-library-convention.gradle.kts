@@ -20,10 +20,14 @@ plugins {
 
 android {
     namespace = "com.tunjid.tiler.${project.name}"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
-        minSdk = 23
+        minSdk = 24
     }
 
     compileOptions {
