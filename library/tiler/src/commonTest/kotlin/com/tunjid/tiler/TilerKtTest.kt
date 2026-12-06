@@ -27,6 +27,99 @@ import kotlinx.coroutines.test.runTest
 class TilerKtTest {
 
     @Test
+    fun evicting_the_last_visible_query_emits_an_empty_list() {
+        listOf<Tile.Order<Int, Int>>(
+            Tile.Order.Sorted(comparator = Int::compareTo),
+            Tile.Order.PivotSorted(query = 1, comparator = Int::compareTo),
+        ).forEach { order ->
+            val tiler = Tiler(order = order)
+            assertEquals<List<Int>?>(
+                expected = listOf(1, 2),
+                actual = tiler.process(Tile.Data(query = 1, items = listOf(1, 2))),
+                message = "$order",
+            )
+            // Evicting the last query emits the now empty output
+            assertEquals<List<Int>?>(
+                expected = emptyList(),
+                actual = tiler.process(Tile.Request.Evict(query = 1)),
+                message = "$order",
+            )
+            // The output was already empty, there is nothing new to emit
+            assertEquals<List<Int>?>(
+                expected = null,
+                actual = tiler.process(Tile.Request.Evict(query = 1)),
+                message = "$order",
+            )
+        }
+    }
+
+    @Test
+    fun evicting_one_of_many_queries_in_sorted_order_emits_what_is_left() {
+        val tiler = Tiler<Int, Int>(order = Tile.Order.Sorted(comparator = Int::compareTo))
+        tiler.process(Tile.Data(query = 1, items = listOf(1, 2)))
+        tiler.process(Tile.Data(query = 2, items = listOf(3, 4)))
+
+        assertEquals<List<Int>?>(
+            expected = listOf(1, 2),
+            actual = tiler.process(Tile.Request.Evict(query = 2)),
+        )
+        assertEquals<List<Int>?>(
+            expected = emptyList(),
+            actual = tiler.process(Tile.Request.Evict(query = 1)),
+        )
+    }
+
+    @Test
+    fun raising_a_zero_limiter_emits_items() {
+        val tiler = Tiler<Int, Int>(
+            order = Tile.Order.Sorted(comparator = Int::compareTo),
+            limiter = Tile.Limiter(maxQueries = 0),
+        )
+        tiler.process(Tile.Data(query = 1, items = listOf(1, 2, 3)))
+
+        assertEquals<List<Int>?>(
+            expected = listOf(1, 2, 3),
+            actual = tiler.process(Tile.Limiter(maxQueries = 5)),
+        )
+    }
+
+    @Test
+    fun large_limiters_are_respected_without_preallocating() {
+        listOf(100, Int.MAX_VALUE).forEach { maxQueries ->
+            val tiler = Tiler<Int, Int>(
+                order = Tile.Order.Sorted(comparator = Int::compareTo),
+                limiter = Tile.Limiter(maxQueries = maxQueries),
+            )
+            // More queries than the initial capacity of the output indices
+            val queries = 0 until 50
+            val tiled = queries.map { query ->
+                tiler.process(Tile.Data(query = query, items = listOf(query)))
+            }.last()
+
+            assertEquals<List<Int>?>(
+                expected = queries.toList(),
+                actual = tiled,
+            )
+        }
+    }
+
+    @Test
+    fun small_limiters_are_respected() {
+        val tiler = Tiler<Int, Int>(
+            order = Tile.Order.Sorted(comparator = Int::compareTo),
+            limiter = Tile.Limiter(maxQueries = 3),
+        )
+        val tiled = (0 until 50).map { query ->
+            tiler.process(Tile.Data(query = query, items = listOf(query)))
+        }.last()
+
+        assertEquals<List<Int>?>(
+            expected = listOf(0, 1, 2),
+            actual = tiled,
+        )
+    }
+
+    @Test
     fun maintains_all_items() = runTest {
         val tiler = Tiler<Int, Int>(
             limiter = Tile.Limiter(

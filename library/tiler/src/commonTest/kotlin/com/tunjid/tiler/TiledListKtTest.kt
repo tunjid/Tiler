@@ -25,6 +25,28 @@ import kotlin.test.assertNotEquals
 class TiledListKtTest {
 
     @Test
+    fun equal_lists_have_equal_hash_codes() {
+        val sparse = tiledListOf(1 to 1, 1 to 2, 1 to 3)
+        val chunked = Tiler<Int, Int>(order = Tile.Order.Sorted(comparator = Int::compareTo))
+            .process(Tile.Data(query = 1, items = listOf(1, 2, 3)))!!
+        val plain = listOf(1, 2, 3)
+
+        // Same items and queries across TiledList implementations
+        assertEquals<List<Int>>(expected = sparse, actual = chunked)
+        assertEquals(expected = sparse.hashCode(), actual = chunked.hashCode())
+
+        // A TiledList and a List with the same items
+        assertEquals<List<Int>>(expected = plain, actual = sparse)
+        assertEquals<List<Int>>(expected = sparse, actual = plain)
+        assertEquals(expected = plain.hashCode(), actual = sparse.hashCode())
+        assertEquals(expected = plain.hashCode(), actual = chunked.hashCode())
+
+        // Different queries are not equal, but may share a hash code
+        val differentQueries = tiledListOf(2 to 1, 2 to 2, 2 to 3)
+        assertNotEquals<List<Int>>(illegal = sparse, actual = differentQueries)
+    }
+
+    @Test
     fun tiled_list_builder_works() {
         val tiledList = buildTiledList {
             addAll(1, 1.testRange().toList())
@@ -45,6 +67,25 @@ class TiledListKtTest {
         assertEquals(
             expected = tiledListOf<Int, Int>(),
             actual = emptyTiledList(),
+        )
+    }
+
+    @Test
+    fun empty_tiled_list_equals_empty_list() {
+        val emptyTiledList = emptyTiledList<Int, Int>()
+        val emptyList = emptyList<Int>()
+
+        assertEquals<List<Int>>(
+            expected = emptyList,
+            actual = emptyTiledList,
+        )
+        assertEquals<List<Int>>(
+            expected = emptyTiledList,
+            actual = emptyList,
+        )
+        assertEquals(
+            expected = emptyList.hashCode(),
+            actual = emptyTiledList.hashCode(),
         )
     }
 

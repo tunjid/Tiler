@@ -40,8 +40,8 @@ internal class SparseQueryArray<Query> @JvmOverloads constructor(
             keys = longArrayOf()
             values = emptyArray()
         } else {
-            values = arrayOf(initialCapacity)
-            keys = LongArray(values.size)
+            values = arrayOfNulls(initialCapacity)
+            keys = LongArray(initialCapacity)
         }
         size = 0
     }
@@ -102,55 +102,59 @@ internal class SparseQueryArray<Query> @JvmOverloads constructor(
         index: Int,
         query: Query,
         count: Int,
-    ) = updateExistingQueryOr(
-        index = index,
-        query = query,
-        count = count,
-    ) { i ->
-        if (i < 0) throw IllegalArgumentException(
-            "Index $index is not present in SparseQueryArray of size $size and contents $this",
+    ) {
+        // The index after the last item is not in any tile, inserting there is an append
+        val itemCount = if (size == 0) 0 else Tile(keys[size - 1]).end
+        if (index == itemCount) appendQuery(
+            query = query,
+            count = count,
         )
-
-        val existingRange = Tile(keys[i])
-        val newRange = Tile(
-            start = index,
-            end = index + count,
-        )
-        if (index == existingRange.start) {
-            // Shift items to accommodate new entry
-            shiftRangesBy(
-                startIndex = i,
-                gap = newRange.end - newRange.start,
+        else updateExistingQueryOr(
+            index = index,
+            query = query,
+            count = count,
+        ) { i ->
+            val existingRange = Tile(keys[i])
+            val newRange = Tile(
+                start = index,
+                end = index + count,
             )
-            set(
-                range = newRange,
-                value = query,
-            )
-        } else {
-            // The index is inside the existing tile, split it around the new one
-            @Suppress("UNCHECKED_CAST")
-            val existingQuery = values[i] as Query
-            keys[i] = Tile(
-                start = existingRange.start,
-                end = index,
-            ).packedValue
-            shiftRangesBy(
-                startIndex = i + 1,
-                gap = count,
-            )
-            insertAt(
-                position = i + 1,
-                tile = Tile(
-                    start = newRange.end,
-                    end = existingRange.end + count,
-                ),
-                value = existingQuery,
-            )
-            insertAt(
-                position = i + 1,
-                tile = newRange,
-                value = query,
-            )
+            if (index == existingRange.start) {
+                // Shift items to accommodate new entry
+                shiftRangesBy(
+                    startIndex = i,
+                    gap = newRange.end - newRange.start,
+                )
+                set(
+                    range = newRange,
+                    value = query,
+                )
+            } else {
+                // The index is inside the existing tile, split it around the new one
+                @Suppress("UNCHECKED_CAST")
+                val existingQuery = values[i] as Query
+                keys[i] = Tile(
+                    start = existingRange.start,
+                    end = index,
+                ).packedValue
+                shiftRangesBy(
+                    startIndex = i + 1,
+                    gap = count,
+                )
+                insertAt(
+                    position = i + 1,
+                    tile = Tile(
+                        start = newRange.end,
+                        end = existingRange.end + count,
+                    ),
+                    value = existingQuery,
+                )
+                insertAt(
+                    position = i + 1,
+                    tile = newRange,
+                    value = query,
+                )
+            }
         }
     }
 

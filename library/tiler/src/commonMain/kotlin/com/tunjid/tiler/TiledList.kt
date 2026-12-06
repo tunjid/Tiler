@@ -28,6 +28,19 @@ import com.tunjid.tiler.utilities.SparseTiledList
  * Note that [TiledList] instances should not be large. They should only contain enough
  * items to fill the device viewport a few items over to accommodate a user's scroll.
  * This is typically under 500 items.
+ *
+ * Equality:
+ * - Two [TiledList] instances are equal if they have the same items in the same order, and
+ * each item was fetched by the same [Query]. See [strictEquals].
+ * - A [TiledList] and a [List] that is not a [TiledList] are equal if they have the same items
+ * in the same order, as with any other [List].
+ * - [hashCode] is the [List] hash code, and does not include queries. Equal instances therefore
+ * always have equal hash codes. [TiledList] instances with the same items but different queries
+ * are not equal, but share a hash code.
+ *
+ * As a result, equality is not transitive when a [TiledList] is compared with a [List]:
+ * two [TiledList] instances with different queries can each equal the same [List], but not each
+ * other. java.sql.Timestamp makes the same trade-off with java.util.Date.
  */
 interface TiledList<out Query, out Item> : List<Item> {
     /**
@@ -112,6 +125,10 @@ operator fun <Query, Item> TiledList<Query, Item>.plus(
     }
 }
 
+/**
+ * Returns true if [this] and [other] have the same items in the same order, and each item was
+ * fetched by the same [Query].
+ */
 fun TiledList<*, *>.strictEquals(other: TiledList<*, *>): Boolean {
     if (other === this) return true
     if (size != other.size) return false

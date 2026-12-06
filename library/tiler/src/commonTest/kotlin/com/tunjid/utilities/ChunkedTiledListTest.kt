@@ -24,6 +24,7 @@ import com.tunjid.tiler.utilities.chunkedTiledList
 import com.tunjid.tiler.utilities.toList
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class ChunkedTiledListTest {
 
@@ -61,6 +62,26 @@ class ChunkedTiledListTest {
                     expected = chunkSize,
                     actual = binarySearchChunkedTiledList.tileAt(tileIndex).size,
                 )
+            }
+        }
+    }
+
+    @Test
+    fun reading_out_of_bounds_throws() {
+        val (constantTimeChunkedTiledList, binarySearchChunkedTiledList) =
+            optimizedAndIterativeChunkedLists(chunkSize = 3)
+
+        listOf(
+            constantTimeChunkedTiledList,
+            binarySearchChunkedTiledList,
+        ).forEach { tiledList ->
+            listOf(-1, tiledList.size).forEach { index ->
+                assertFailsWith<IndexOutOfBoundsException> {
+                    tiledList.queryAt(index)
+                }
+                assertFailsWith<IndexOutOfBoundsException> {
+                    tiledList[index]
+                }
             }
         }
     }
