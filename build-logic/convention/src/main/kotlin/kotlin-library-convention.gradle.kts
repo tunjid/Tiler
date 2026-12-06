@@ -23,8 +23,12 @@ kotlin {
     applyDefaultHierarchyTemplate()
     androidLibrary {
         namespace = "com.tunjid.tiler.${project.name}"
-        compileSdk = 37
-        minSdk = 23
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 1
+            }
+        }
+        minSdk = 24
     }
     jvm {
         testRuns["test"].executionTask.configure {
